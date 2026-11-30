@@ -38,6 +38,35 @@
       "rangeStrategy": "replace"
     },
     {
+      "description": "コードで版を固定しているアドオンと OCI CLI は、サーバ上の自動更新へ移行するまで、マイナーとパッチの更新も検知する",
+      "matchFileNames": ["ansible/group_vars/all.yml"],
+      "matchDepNames": [
+        "flannel-io/flannel",
+        "rancher/local-path-provisioner",
+        "kubernetes-sigs/metrics-server",
+        "cert-manager/cert-manager",
+        "external-secrets/external-secrets",
+        "oci-cli"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "enabled": true
+    },
+    {
+      "description": "同上。パッチは公開から 7 日経過した版を自動マージする",
+      "matchFileNames": ["ansible/group_vars/all.yml"],
+      "matchDepNames": [
+        "flannel-io/flannel",
+        "rancher/local-path-provisioner",
+        "kubernetes-sigs/metrics-server",
+        "cert-manager/cert-manager",
+        "external-secrets/external-secrets",
+        "oci-cli"
+      ],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": "7 days",
+      "automerge": true
+    },
+    {
       "description": "Kubernetes はマイナーも手動で更新する",
       "matchDepNames": ["kubernetes/kubernetes"],
       "matchUpdateTypes": ["minor"],
