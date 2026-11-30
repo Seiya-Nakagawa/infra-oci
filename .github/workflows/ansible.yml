@@ -45,11 +45,11 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.x"
 
       - name: Install Ansible / OCI CLI
         run: |
-          pip install --disable-pip-version-check ansible-core==2.16.3 oci-cli==3.94.0
+          pip install --disable-pip-version-check "ansible-core<3" "oci-cli<4"
           ansible-galaxy collection install -r ansible/requirements.yml
 
       - name: Write Ansible Vault password
@@ -74,11 +74,11 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.x"
 
       - name: Install Ansible / OCI CLI
         run: |
-          pip install --disable-pip-version-check ansible-core==2.16.3 oci-cli==3.94.0
+          pip install --disable-pip-version-check "ansible-core<3" "oci-cli<4"
           ansible-galaxy collection install -r ansible/requirements.yml
 
       - name: Write Ansible Vault password

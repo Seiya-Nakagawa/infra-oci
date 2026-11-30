@@ -10,9 +10,10 @@
 
 ## 1. 概要
 
-Issue #176 に対応する。アドオンのパッチバージョンを Renovate が自動で更新する仕組みを有効化する。
-方針は [12章 12.7節](../02.design/12.lifecycle/12章_基本設計書_ライフサイクル管理方式.md#127-アドオンと-oci-cli-の自動更新) に従う。
-設定は、リポジトリ直下の `renovate.json` と、`ansible/group_vars/all.yml` の `# renovate:` コメントで管理する。
+Issue #176・#182 に対応する。手動で更新する版を Renovate が検知し、Pull Request で知らせる仕組みを有効化する。
+方針は [12章 12.8節](../02.design/12.lifecycle/12章_基本設計書_ライフサイクル管理方式.md#128-手動で更新する版の検知) に従う。
+設定は、リポジトリ直下の `renovate.json` と、`ansible/group_vars/all.yml`・`ansible/requirements.yml` の
+`# renovate:` コメントで管理する。
 
 ## 2. 前提条件
 
@@ -28,8 +29,13 @@ Issue #176 に対応する。アドオンのパッチバージョンを Renovate
 
 ### 3.2. 動作確認
 
-1. `renovate.json` を含む PR が `main` へマージされると、Renovate が「Configure Renovate」の PR を作らずに
-   設定を読み込む。`infra-oci` の Issue 一覧に「Dependency Dashboard」が作成されることを確認する
-2. ダッシュボードに、`ansible/group_vars/all.yml` の 6 件（Flannel・local-path-provisioner・metrics-server・
-   cert-manager・OCI CLI・External Secrets Operator）が検出されていることを確認する
-3. 更新がある場合は、パッチバージョンの PR が作成され、Ansible CI/CD のドライラン成功後に自動でマージされることを確認する
+1. `infra-oci` の Issue 一覧に「Dependency Dashboard」が作成されることを確認する。
+   `renovate.json` があるため、「Configure Renovate」の Pull Request は作られない
+2. ダッシュボードで、次の対象が検出され、取得エラーがないことを確認する
+   - GitHub Actions（`.github/workflows/`）
+   - Terraform 本体と Provider（`terraform/versions.tf`）
+   - Kubernetes とアドオン、OCI CLI（`ansible/group_vars/all.yml`）
+   - Ansible コレクション 4 件（`ansible/requirements.yml`）
+   - ansible-core と OCI CLI（ワークフローの `pip install`）
+3. 作成される Pull Request が、メジャーバージョン（Kubernetes はマイナーバージョン）の更新だけであることと、
+   自動でマージされないことを確認する

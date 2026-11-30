@@ -1,10 +1,16 @@
 ---
+# 版は上限のメジャーバージョン（この版未満）のみを指定し、範囲内の最新版を使う。
+# 新しいメジャーバージョンは Renovate が検知する（renovate.json）
 collections:
   - name: kubernetes.core
-    version: "2.4.0"
+    # renovate: datasource=github-tags depName=ansible-collections/kubernetes.core versioning=pep440
+    version: "<3"
   - name: community.general
-    version: "8.3.0"
+    # renovate: datasource=github-tags depName=ansible-collections/community.general versioning=pep440
+    version: "<9"
   - name: community.mysql
-    version: "3.8.0"
+    # renovate: datasource=github-tags depName=ansible-collections/community.mysql versioning=pep440
+    version: "<4"
   - name: ansible.posix
-    version: "1.5.4"
+    # renovate: datasource=github-tags depName=ansible-collections/ansible.posix versioning=pep440
+    version: "<2"
