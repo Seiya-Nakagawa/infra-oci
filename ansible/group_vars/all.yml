@@ -26,7 +26,7 @@ k8s_patch_upgrade_time: "04:00:00"
 # `# renovate:` コメント付きの変数は、Renovate が新しいメジャーバージョンを検知する（renovate.json）。
 # ingress-nginx はアーカイブ済みのため対象外
 # renovate: datasource=github-releases depName=flannel-io/flannel
-flannel_version: "v0.28.10"
+flannel_version: "v0.28.11"
 # renovate: datasource=github-releases depName=rancher/local-path-provisioner
 local_path_provisioner_version: "v0.0.37"
 # renovate: datasource=github-releases depName=kubernetes-sigs/metrics-server
