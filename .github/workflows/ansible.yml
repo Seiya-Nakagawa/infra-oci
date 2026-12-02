@@ -17,10 +17,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ansible
-  cancel-in-progress: false
-
 env:
   TF_TOKEN_app_terraform_io: ${{ secrets.TFC_API_TOKEN }}
   TF_IN_AUTOMATION: "true"
@@ -31,6 +27,10 @@ env:
 jobs:
   check:
     if: github.event_name == 'pull_request'
+    # PR ごとに独立させ、他の PR のチェックや本番適用を取り消さない
+    concurrency:
+      group: ansible-check-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,6 +60,10 @@ jobs:
 
   apply:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # 本番適用は直列に実行し、PR のチェックによる取り消しを受けない
+    concurrency:
+      group: ansible-apply
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
