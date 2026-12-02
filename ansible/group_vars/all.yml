@@ -93,7 +93,7 @@ backup_media_dirs:
 
 # External Secrets Operator settings
 # renovate: datasource=github-releases depName=external-secrets/external-secrets
-eso_version: "v2.14.0"
+eso_version: "v2.15.0"
 eso_cluster_secret_store_name: "oci-vault"
 
 # OCI Vault settings (oci_vault_id / oci_region / oci_compartment_ocid は
