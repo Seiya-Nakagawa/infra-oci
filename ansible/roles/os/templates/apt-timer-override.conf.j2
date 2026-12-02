@@ -1,0 +1,7 @@
+[Timer]
+# 配布元の実行時刻を打ち消し、日次の実行順序（12章）に合わせた時刻に固定する
+OnCalendar=
+OnCalendar=*-*-* {{ item.time }}
+RandomizedDelaySec=0
+# 停止を伴うため、実行できなかった回を起動後に実行しない
+Persistent=false

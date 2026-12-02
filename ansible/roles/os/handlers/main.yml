@@ -21,6 +21,19 @@
     name: fail2ban
     state: restarted
 
+- name: reload systemd for os units
+  command: systemctl daemon-reload
+
+# タイマーの時刻の変更は、daemon-reload のあとに再起動して反映する
+- name: restart apt timers
+  systemd:
+    daemon_reload: yes
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+
 - name: restart auditd
   service:
     name: auditd

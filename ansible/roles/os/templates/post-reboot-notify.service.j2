@@ -1,0 +1,6 @@
+[Unit]
+Description=Notify post-reboot check failure
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/os-notify.sh "再起動後の確認で異常を検出" "post-reboot-check.service が、起動から {{ post_reboot_check_timeout_sec }} 秒以内に正常と確認できませんでした。ホスト上で journalctl -u post-reboot-check.service を確認してください。"

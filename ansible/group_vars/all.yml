@@ -5,6 +5,14 @@ system_hostname: "oci-portfolio"
 system_timezone: "Asia/Tokyo"
 system_locale: "ja_JP.UTF-8"
 
+# OS パッケージの自動更新。DB バックアップ（backup_time）より後、Kubernetes のパッチ更新より前にする
+os_apt_update_time: "03:20:00"
+os_apt_upgrade_time: "03:30:00"
+# 再起動が必要な場合のみ、この時刻に自動で再起動する。アドオンと OCI CLI の更新より後にする
+os_auto_reboot_time: "05:00"
+# 再起動後の確認で、ノード・Pod・データベースの復帰を待つ上限（秒）
+post_reboot_check_timeout_sec: 900
+
 # System limits
 sysctl_parameters:
   - { name: "net.ipv4.conf.all.accept_redirects", value: 0 }

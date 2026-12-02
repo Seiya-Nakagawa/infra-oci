@@ -1,0 +1,6 @@
+[Unit]
+Description=Notify OS package upgrade failure
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/os-notify.sh "OS パッケージ自動更新失敗" "apt-daily-upgrade.service が失敗しました。ホスト上で journalctl -u apt-daily-upgrade.service と /var/log/unattended-upgrades/ を確認してください。"

@@ -80,9 +80,16 @@
   - 適用する配布元（`Allowed-Origins`）: `noble`、`noble-updates`、`noble-security`、ESM、Docker（`noble`）。
   - パッケージ一覧の取得（`apt-daily.timer`）は 03:20、適用（`apt-daily-upgrade.timer`）は 03:30。
     どちらも `RandomizedDelaySec=0`、`Persistent=false`。
+  - 設定は配布元の `50unattended-upgrades` を直接編集せず、後から読み込まれる `52unattended-upgrades-local` に置く。
   - 自動再起動は有効（`Automatic-Reboot "true"`、`Automatic-Reboot-Time "05:00"`）。
+    作業中の SSH セッションがあっても再起動する（`Automatic-Reboot-WithUsers "true"`）。
   - 更新の失敗は `apt-daily-upgrade.service` の `OnFailure` から通知する。
-  - 再起動後の確認は、起動時に実行するサービスで行う。起動から 15 分以内に条件を満たさない場合に通知する。
+  - 再起動後の確認は、起動時に実行するサービスで行う。次の 3 つをすべて満たすまで 30 秒間隔で再確認し、
+    起動から 15 分以内に満たさない場合に通知する。
+    - ノードがすべて Ready
+    - Pod がすべて Running または Succeeded（Pending・Failed・Unknown が残っていない）
+    - MySQL（`mysql.service`）が稼働
+  - 通知は DB バックアップの失敗通知と同じ OCI Notifications のトピックへ発行する。
 - **自動化阻害の抑止 (`needrestart`)**:
   - パッケージ更新時に表示される対話型プロンプトを抑制するため、`/etc/needrestart/needrestart.conf` にて `$nrconf{restart} = 'a';` (自動再起動) または `'l'` (リスト表示のみ) を設定し、Ansible の実行停止を防ぐ。
 - **共通導入パッケージ**:
