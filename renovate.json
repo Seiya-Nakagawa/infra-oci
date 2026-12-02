@@ -1,29 +1,81 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "enabledManagers": ["custom.regex"],
-  "schedule": ["before 6am on monday"],
+  "description": "手動で更新する版（メジャー、Kubernetes はマイナー）の検知のみに使う。自動マージはしない",
+  "enabledManagers": ["github-actions", "terraform", "custom.regex"],
   "timezone": "Asia/Tokyo",
-  "minimumReleaseAge": "7 days",
+  "automerge": false,
+  "separateMultipleMajor": true,
   "customManagers": [
     {
       "customType": "regex",
-      "description": "ansible/group_vars/all.yml の '# renovate:' コメント付きバージョン変数",
-      "managerFilePatterns": ["/^ansible/group_vars/all\\.yml$/"],
+      "description": "'# renovate:' コメント付きの版指定。Ansible コレクションは、最新の一部の版しか参照できない Galaxy ではなく GitHub のタグを参照する",
+      "managerFilePatterns": [
+        "/^ansible/group_vars/all\\.yml$/",
+        "/^ansible/requirements\\.yml$/"
+      ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\w+: \"(?<currentValue>[^\"]+)\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: extractVersion=(?<extractVersion>\\S+))?\\s+\\w+: \"(?<currentValue>[^\"]+)\""
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "ワークフローの pip install に指定した版の上限",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.yml$/"],
+      "matchStrings": ["\"(?<depName>ansible-core|oci-cli)(?<currentValue><[0-9.]+)\""],
+      "datasourceTemplate": "pypi",
+      "versioningTemplate": "pep440"
     }
   ],
   "packageRules": [
     {
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "automergeType": "pr"
+      "description": "範囲内の更新は自動で取り込まれるため、Pull Request を作らない",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "enabled": false
     },
     {
-      "matchUpdateTypes": ["minor", "major"],
-      "automerge": false
+      "matchManagers": ["terraform", "custom.regex"],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "コードで版を固定しているアドオンと OCI CLI は、サーバ上の自動更新へ移行するまで、マイナーとパッチの更新も検知する",
+      "matchFileNames": ["ansible/group_vars/all.yml"],
+      "matchDepNames": [
+        "flannel-io/flannel",
+        "rancher/local-path-provisioner",
+        "kubernetes-sigs/metrics-server",
+        "cert-manager/cert-manager",
+        "external-secrets/external-secrets",
+        "oci-cli"
+      ],
+      "matchUpdateTypes": ["minor", "patch"],
+      "enabled": true
+    },
+    {
+      "description": "同上。パッチは公開から 7 日経過した版を自動マージする",
+      "matchFileNames": ["ansible/group_vars/all.yml"],
+      "matchDepNames": [
+        "flannel-io/flannel",
+        "rancher/local-path-provisioner",
+        "kubernetes-sigs/metrics-server",
+        "cert-manager/cert-manager",
+        "external-secrets/external-secrets",
+        "oci-cli"
+      ],
+      "matchUpdateTypes": ["patch"],
+      "minimumReleaseAge": "7 days",
+      "automerge": true
+    },
+    {
+      "description": "Kubernetes はマイナーも手動で更新する",
+      "matchDepNames": ["kubernetes/kubernetes"],
+      "matchUpdateTypes": ["minor"],
+      "enabled": true
+    },
+    {
+      "description": "Kubernetes は 1 段階ずつ上げるため、マイナーバージョンごとに分ける",
+      "matchDepNames": ["kubernetes/kubernetes"],
+      "separateMultipleMinor": true
     }
   ]
 }
