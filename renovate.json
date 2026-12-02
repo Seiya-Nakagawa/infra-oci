@@ -1,11 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "description": "手動で更新する版（メジャー、Kubernetes はマイナー）の検知のみに使う。自動マージはしない",
+  "description": "手動で更新する版（メジャー、Kubernetes はマイナー）の検知に使う。コードで版を固定しているアドオンのパッチのみ自動マージする",
   "enabledManagers": ["github-actions", "terraform", "custom.regex"],
   "timezone": "Asia/Tokyo",
   "automerge": false,
-  "separateMultipleMajor": true,
   "customManagers": [
     {
       "customType": "regex",
@@ -52,7 +51,7 @@
       "enabled": true
     },
     {
-      "description": "同上。パッチは公開から 7 日経過した版を自動マージする",
+      "description": "同上。パッチは公開から 7 日経過した版を、日中（6 時から 22 時）に自動マージする。早朝は日次の更新と再起動があるため避ける",
       "matchFileNames": ["ansible/group_vars/all.yml"],
       "matchDepNames": [
         "flannel-io/flannel",
@@ -64,7 +63,13 @@
       ],
       "matchUpdateTypes": ["patch"],
       "minimumReleaseAge": "7 days",
-      "automerge": true
+      "automerge": true,
+      "automergeSchedule": ["after 6am and before 10pm"]
+    },
+    {
+      "description": "cert-manager は、1 マイナーずつの段階的な更新を手動で行う（Issue #174）。それまで対象外にする",
+      "matchDepNames": ["cert-manager/cert-manager"],
+      "enabled": false
     },
     {
       "description": "Kubernetes はマイナーも手動で更新する",
