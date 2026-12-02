@@ -1,0 +1,13 @@
+// Ansible で管理する。配布元の 50unattended-upgrades の設定に追加・上書きする
+
+// 配布元の設定（noble・noble-security・ESM）に、標準更新（noble-updates）と Docker のリポジトリを追加する。
+// バックポートは対象外
+Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}-updates";
+        "Docker:${distro_codename}";
+};
+
+// 再起動が必要な場合のみ、決まった時刻に再起動する。作業中の SSH セッションがあっても再起動する
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ os_auto_reboot_time }}";

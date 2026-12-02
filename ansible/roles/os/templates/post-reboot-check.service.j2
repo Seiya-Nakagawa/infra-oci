@@ -1,0 +1,14 @@
+[Unit]
+Description=Check that the node, pods and database are back after boot
+After=network-online.target kubelet.service mysql.service
+Wants=network-online.target
+OnFailure=post-reboot-notify.service
+
+[Service]
+# 起動の完了を妨げないよう、確認は起動後に非同期で行う
+Type=simple
+Environment=TIMEOUT_SEC={{ post_reboot_check_timeout_sec }}
+ExecStart=/usr/local/sbin/post-reboot-check.sh
+
+[Install]
+WantedBy=multi-user.target
