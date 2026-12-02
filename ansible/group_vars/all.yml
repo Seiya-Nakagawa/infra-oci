@@ -79,7 +79,7 @@ shared_ingress_root_hosts:
 # DB バックアップ settings
 # oci_cli_version はホスト上の OCI CLI（インスタンスプリンシパル用）のバージョン
 # renovate: datasource=pypi depName=oci-cli
-oci_cli_version: "3.94.0"
+oci_cli_version: "3.97.1"
 backup_oci_venv: "/opt/oci-cli"
 backup_secret_name: "backup-dbuser-password"
 backup_db_user: "backup-dbuser"
