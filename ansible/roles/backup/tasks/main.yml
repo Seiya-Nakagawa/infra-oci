@@ -6,10 +6,11 @@
     name: python3-venv
     state: present
 
-# ホスト上のスクリプトは、ユーザープリンシパルではなくインスタンスプリンシパルで動作させる
+# ホスト上のスクリプトは、ユーザープリンシパルではなくインスタンスプリンシパルで動作させる。
+# 範囲内の版が導入済みなら版を変えず、未導入の場合のみ範囲内の最新版を導入する（更新は addon-upgrade.sh が行う）
 - name: Install OCI CLI into a dedicated virtualenv
   pip:
-    name: "oci-cli=={{ oci_cli_version }}"
+    name: "oci-cli>={{ oci_cli_major }},<{{ oci_cli_major | int + 1 }}"
     virtualenv: "{{ backup_oci_venv }}"
     virtualenv_command: python3 -m venv
   when: not ansible_check_mode

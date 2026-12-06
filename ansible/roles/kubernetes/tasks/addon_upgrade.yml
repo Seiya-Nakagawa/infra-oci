@@ -1,0 +1,40 @@
+---
+# アドオンと OCI CLI を、サーバ上の定期実行で更新する仕組みの配置。
+# アドオンの導入（CD）も、このスクリプトで版を決める
+- name: Deploy add-on upgrade settings
+  template:
+    src: addon-upgrade.conf.j2
+    dest: /etc/addon-upgrade.conf
+    mode: '0644'
+    owner: root
+    group: root
+
+- name: Deploy add-on upgrade script
+  copy:
+    src: addon-upgrade.sh
+    dest: /usr/local/sbin/addon-upgrade.sh
+    mode: '0750'
+    owner: root
+    group: root
+
+- name: Deploy add-on upgrade systemd units
+  template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: '0644'
+  loop:
+    - addon-upgrade.service
+    - addon-upgrade-notify.service
+    - addon-upgrade.timer
+  register: addon_upgrade_units
+
+- name: Reload systemd daemon if add-on upgrade units changed
+  command: systemctl daemon-reload
+  when: addon_upgrade_units.changed and not ansible_check_mode
+
+- name: Enable and start add-on upgrade timer
+  service:
+    name: addon-upgrade.timer
+    state: started
+    enabled: yes
+  when: not ansible_check_mode

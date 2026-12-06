@@ -30,15 +30,19 @@ k8s_version: "1.37"
 # パッチバージョンの自動更新を実行する時刻。DB バックアップ（backup_time）より後にする
 k8s_patch_upgrade_time: "04:00:00"
 
-# Kubernetes アドオンのバージョン（マニフェスト URL の固定に使用）
+# Kubernetes アドオンの更新の範囲とするメジャーバージョン。
+# メジャーバージョン内の更新は、サーバ上で毎日自動で行う（addon_upgrade_time）。
+# コードにはメジャーバージョンだけを指定し、上げる場合は手動で変更する。
 # `# renovate:` コメント付きの変数は、Renovate が新しいメジャーバージョンを検知する（renovate.json）。
 # ingress-nginx はアーカイブ済みのため対象外
 # renovate: datasource=github-releases depName=flannel-io/flannel
-flannel_version: "v0.28.11"
+flannel_major: "0"
 # renovate: datasource=github-releases depName=rancher/local-path-provisioner
-local_path_provisioner_version: "v0.0.37"
+local_path_provisioner_major: "0"
 # renovate: datasource=github-releases depName=kubernetes-sigs/metrics-server
-metrics_server_version: "v0.9.1"
+metrics_server_major: "0"
+# アドオンと OCI CLI の自動更新を実行する時刻。Kubernetes のパッチ更新（k8s_patch_upgrade_time）より後、OS の自動再起動より前にする
+addon_upgrade_time: "04:30:00"
 ingress_nginx_version: "v1.10.1"
 # renovate: datasource=github-releases depName=cert-manager/cert-manager
 cert_manager_version: "v1.14.5"
@@ -85,9 +89,9 @@ shared_ingress_root_hosts:
   - { host: "skillsheet.technohonesty.com", service_name: "portfolio-web", service_port: 80 }
 
 # DB バックアップ settings
-# oci_cli_version はホスト上の OCI CLI（インスタンスプリンシパル用）のバージョン
+# oci_cli_major はホスト上の OCI CLI（インスタンスプリンシパル用）の更新の範囲とするメジャーバージョン
 # renovate: datasource=pypi depName=oci-cli
-oci_cli_version: "3.94.0"
+oci_cli_major: "3"
 backup_oci_venv: "/opt/oci-cli"
 backup_secret_name: "backup-dbuser-password"
 backup_db_user: "backup-dbuser"
@@ -100,8 +104,9 @@ backup_media_dirs:
 # scripts/run_ansible.sh 経由で -e として渡される
 
 # External Secrets Operator settings
+# 更新の範囲とするメジャーバージョン（サーバ上で毎日自動で更新する）
 # renovate: datasource=github-releases depName=external-secrets/external-secrets
-eso_version: "v2.14.0"
+eso_major: "2"
 eso_cluster_secret_store_name: "oci-vault"
 
 # OCI Vault settings (oci_vault_id / oci_region / oci_compartment_ocid は

@@ -215,6 +215,33 @@ kubeadmを使用して構成されるコントロールプレーンの基本方�
 - ログは `journalctl -u k8s-patch-upgrade.service` で確認する
 - 失敗の記録がある場合は、原因に対処したうえで記録ファイルを削除する
 
+### 4.2. アドオンと OCI CLI の自動更新
+
+方式は [12章 12.7節](../02.design/12.lifecycle/12章_基本設計書_ライフサイクル管理方式.md#127-アドオンと-oci-cli-の自動更新) に従う。
+
+| 項目 | 設定値 |
+| ---- | ------ |
+| 対象 | Flannel、local-path-provisioner、metrics-server、External Secrets Operator、OCI CLI（`/opt/oci-cli` の仮想環境）。cert-manager と ingress-nginx は対象外 |
+| コードの版指定 | メジャーバージョンのみ（`flannel_major`、`local_path_provisioner_major`、`metrics_server_major`、`eso_major`、`oci_cli_major`）。Flannel・local-path-provisioner・metrics-server は `0` |
+| 設定ファイル | `/etc/addon-upgrade.conf`（上記のメジャーバージョンを Ansible が配置する） |
+| スクリプト | `/usr/local/sbin/addon-upgrade.sh`（`--dry-run` で更新の有無と中止条件の判定のみ表示） |
+| サービス | `addon-upgrade.service`（oneshot） |
+| タイマー | `addon-upgrade.timer`（`OnCalendar=*-*-* 04:30:00`、`Persistent=false`）。時刻は `addon_upgrade_time` |
+| 稼働中の版の判定 | 対象のコンテナイメージのタグ。OCI CLI は仮想環境の導入済みの版 |
+| 配布元の版の取得 | アドオンは GitHub の正式リリース（先行版・ドラフトを除く）。OCI CLI は PyPI（`pip`） |
+| 適用方法 | アドオンは `kubectl apply --server-side --force-conflicts`。metrics-server は `--kubelet-insecure-tls` を追加する kustomize のパッチを当てる |
+| 成功の確認 | Deployment・DaemonSet の `kubectl rollout status`（タイムアウト 300 秒）。OCI CLI は `oci --version` の実行 |
+| 失敗の記録 | `/var/lib/addon-upgrade/failed-{対象}`。存在する間は、その対象のみ更新しない |
+| 通知 | 失敗した対象ごとに、バックアップ失敗と同じトピックへ通知する。予期しない異常終了は `addon-upgrade-notify.service`（サービスの `OnFailure` から起動）が通知する |
+| 中止条件 | ノードが Ready でない、または `/var/lib/k8s-patch-upgrade/failed` がある場合は、すべての対象を更新しない |
+| サービスのタイムアウト | 60 分（超過は失敗） |
+| CD での版の決定 | 稼働中の版があればその版、未導入であればメジャーバージョン内の最新版 |
+
+- ログは `journalctl -u addon-upgrade.service` で確認する
+- 取得・描画の失敗は、対象を変更していないため失敗の記録を作らず、翌日に再実行する。適用・成功の確認の失敗のみ記録を作る
+- 失敗の記録がある場合は、原因に対処したうえで記録ファイルを削除する
+- メジャーバージョンの指定を上げた場合、稼働中の版が古いメジャーバージョンのときは、新しいメジャーバージョンの最小のマイナーバージョンの最新パッチへ更新する
+
 ## 5. 確認コマンド
 
 - **ノード状態**: `kubectl get nodes -o wide`
