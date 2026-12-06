@@ -1,0 +1,11 @@
+[Unit]
+Description=Upgrade add-ons and OCI CLI within the specified major version
+After=network-online.target
+Wants=network-online.target
+OnFailure=addon-upgrade-notify.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/addon-upgrade.sh
+# 処理が止まった場合に失敗として扱う
+TimeoutStartSec=60min

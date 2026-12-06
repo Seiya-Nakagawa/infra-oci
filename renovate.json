@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "description": "手動で更新する版（メジャー、Kubernetes はマイナー）の検知に使う。コードで版を固定しているアドオンのパッチのみ自動マージする",
+  "description": "手動で更新する版（メジャー、Kubernetes はマイナー）の検知に使う。範囲内の更新は、サーバ上の自動更新と CI の実行時の取得で取り込むため、自動マージは行わない",
   "enabledManagers": ["github-actions", "terraform", "custom.regex"],
   "timezone": "Asia/Tokyo",
   "automerge": false,
@@ -35,36 +35,6 @@
     {
       "matchManagers": ["terraform", "custom.regex"],
       "rangeStrategy": "replace"
-    },
-    {
-      "description": "コードで版を固定しているアドオンと OCI CLI は、サーバ上の自動更新へ移行するまで、マイナーとパッチの更新も検知する",
-      "matchFileNames": ["ansible/group_vars/all.yml"],
-      "matchDepNames": [
-        "flannel-io/flannel",
-        "rancher/local-path-provisioner",
-        "kubernetes-sigs/metrics-server",
-        "cert-manager/cert-manager",
-        "external-secrets/external-secrets",
-        "oci-cli"
-      ],
-      "matchUpdateTypes": ["minor", "patch"],
-      "enabled": true
-    },
-    {
-      "description": "同上。パッチは公開から 7 日経過した版を、日中（6 時から 22 時）に自動マージする。早朝は日次の更新と再起動があるため避ける",
-      "matchFileNames": ["ansible/group_vars/all.yml"],
-      "matchDepNames": [
-        "flannel-io/flannel",
-        "rancher/local-path-provisioner",
-        "kubernetes-sigs/metrics-server",
-        "cert-manager/cert-manager",
-        "external-secrets/external-secrets",
-        "oci-cli"
-      ],
-      "matchUpdateTypes": ["patch"],
-      "minimumReleaseAge": "7 days",
-      "automerge": true,
-      "automergeSchedule": ["after 6am and before 10pm"]
     },
     {
       "description": "cert-manager は、1 マイナーずつの段階的な更新を手動で行う（Issue #174）。それまで対象外にする",

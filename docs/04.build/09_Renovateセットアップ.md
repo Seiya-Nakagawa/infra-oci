@@ -38,8 +38,8 @@ Issue #176・#182 に対応する。手動で更新する版を Renovate が検�
    - Ansible コレクション 4 件（`ansible/requirements.yml`）
    - ansible-core と OCI CLI（ワークフローの `pip install`）
 3. 作成される Pull Request が次のとおりであることを確認する
-   - `ansible/group_vars/all.yml` で版を固定しているアドオンと OCI CLI: パッチは公開から 7 日経過後に、
-     6 時から 22 時の間に自動マージされる。マイナーとメジャーは自動でマージされない。
-     cert-manager は対象外（[Issue #174](https://github.com/Seiya-Nakagawa/infra-oci/issues/174)）
    - Kubernetes: マイナーバージョンの更新が作成され、自動でマージされない
+   - アドオンと OCI CLI（メジャーバージョンを指定した変数）: メジャーバージョンの更新だけが作成され、
+     自動でマージされない。範囲内の更新は、サーバ上の自動更新で適用する。
+     cert-manager は対象外（[Issue #174](https://github.com/Seiya-Nakagawa/infra-oci/issues/174)）
    - その他: メジャーバージョンの更新だけが作成され、自動でマージされない

@@ -1,0 +1,6 @@
+[Unit]
+Description=Notify add-on upgrade abnormal exit
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/os-notify.sh "アドオン自動更新が異常終了" "addon-upgrade.service が予期せず異常終了しました。ホスト上で journalctl -u addon-upgrade.service を確認してください。"

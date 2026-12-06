@@ -109,6 +109,10 @@
 - name: Set up Kubernetes patch auto upgrade
   import_tasks: patch_upgrade.yml
 
+# 4.1.1. Add-on upgrade（定期実行の配置。アドオンの導入でも、このスクリプトで版を決める）
+- name: Set up add-on and OCI CLI auto upgrade
+  import_tasks: addon_upgrade.yml
+
 # 4.2. Upgrade Kubernetes（マイナーバージョンが k8s_version より低い場合のみ）
 - name: Upgrade Kubernetes to the specified minor version
   import_tasks: upgrade.yml
@@ -168,11 +172,40 @@
       kubeconfig: /home/seiya/.kube/config
   when: kubeconfig_check.stat.exists
   block:
+    # 自動更新の対象のアドオンは、稼働中の版のマニフェストを再適用して版を変えない。
+    # 未導入の場合のみ、指定のメジャーバージョン内の最新版を導入する（版の更新は addon-upgrade.sh が行う）。
+    # 描画は読み取りのみのため、--check でも実行する。
+    # スクリプトの配置前（--check の初回）は実行できないため、存在する場合のみ実行する。
+    - name: Check add-on upgrade script exists
+      become_user: root
+      stat:
+        path: /usr/local/sbin/addon-upgrade.sh
+      register: addon_script
+
+    - name: Render add-on manifests (running version, or latest within the major version if not installed)
+      become_user: root
+      shell: |
+        set -o pipefail
+        version=$(/usr/local/sbin/addon-upgrade.sh target {{ item }})
+        /usr/local/sbin/addon-upgrade.sh render {{ item }} "$version"
+      args:
+        executable: /bin/bash
+      loop:
+        - flannel
+        - local-path-provisioner
+        - metrics-server
+        - external-secrets
+      register: addon_manifests
+      changed_when: false
+      check_mode: false
+      when: addon_script.stat.exists
+
     # CNI (Flannel)
     - name: Deploy Flannel network plugin
       kubernetes.core.k8s:
         state: present
-        definition: "{{ lookup('ansible.builtin.url', 'https://github.com/flannel-io/flannel/releases/download/' ~ flannel_version ~ '/kube-flannel.yml', split_lines=False) | from_yaml_all | select | list }}"
+        definition: "{{ (addon_manifests.results | selectattr('item', 'equalto', 'flannel') | first).stdout | from_yaml_all | select | list }}"
+      when: addon_script.stat.exists
 
     # Untaint Master Node (Allow pods on Control Plane)
     - name: Get cluster nodes
@@ -195,7 +228,8 @@
     - name: Deploy Rancher Local Path Storage Provisioner
       kubernetes.core.k8s:
         state: present
-        definition: "{{ lookup('ansible.builtin.url', 'https://raw.githubusercontent.com/rancher/local-path-provisioner/' ~ local_path_provisioner_version ~ '/deploy/local-path-storage.yaml', split_lines=False) | from_yaml_all | select | list }}"
+        definition: "{{ (addon_manifests.results | selectattr('item', 'equalto', 'local-path-provisioner') | first).stdout | from_yaml_all | select | list }}"
+      when: addon_script.stat.exists
 
     - name: Set Local Path StorageClass as default
       kubernetes.core.k8s:
@@ -261,45 +295,12 @@
         state: present
         definition: "{{ lookup('ansible.builtin.url', 'https://github.com/cert-manager/cert-manager/releases/download/' ~ cert_manager_version ~ '/cert-manager.yaml', split_lines=False) | from_yaml_all | select | list }}"
 
-    # Metrics Server
-    - name: Create kustomize directory for Metrics Server
-      become_user: root
-      check_mode: false
-      file:
-        path: /tmp/kustomize/metrics-server
-        state: directory
-        owner: seiya
-        mode: '0755'
-
-    - name: Generate kustomization for Metrics Server (insecure kubelet TLS)
-      become_user: root
-      check_mode: false
-      copy:
-        dest: /tmp/kustomize/metrics-server/kustomization.yaml
-        owner: seiya
-        mode: '0644'
-        content: |
-          resources:
-            - https://github.com/kubernetes-sigs/metrics-server/releases/download/{{ metrics_server_version }}/components.yaml
-          patches:
-            - target:
-                kind: Deployment
-                name: metrics-server
-              patch: |-
-                - op: add
-                  path: /spec/template/spec/containers/0/args/-
-                  value: --kubelet-insecure-tls
-
-    - name: Render Metrics Server manifest
-      command: kubectl kustomize /tmp/kustomize/metrics-server
-      register: metrics_server_manifest
-      changed_when: false
-      check_mode: false
-
+    # Metrics Server（kubelet の証明書検証を省略する引数の追加は、描画時に行う）
     - name: Deploy Metrics Server
       kubernetes.core.k8s:
         state: present
-        definition: "{{ metrics_server_manifest.stdout | from_yaml_all | select | list }}"
+        definition: "{{ (addon_manifests.results | selectattr('item', 'equalto', 'metrics-server') | first).stdout | from_yaml_all | select | list }}"
+      when: addon_script.stat.exists
 
     # cert-manager ClusterIssuer
     # Webhook が起動する前に適用すると検証で失敗するため、起動を待つ。
@@ -355,7 +356,8 @@
     - name: Deploy External Secrets Operator
       kubernetes.core.k8s:
         state: present
-        definition: "{{ lookup('ansible.builtin.url', 'https://github.com/external-secrets/external-secrets/releases/download/' ~ eso_version ~ '/external-secrets.yaml', split_lines=False) | from_yaml_all | select | list }}"
+        definition: "{{ (addon_manifests.results | selectattr('item', 'equalto', 'external-secrets') | first).stdout | from_yaml_all | select | list }}"
+      when: addon_script.stat.exists
       register: eso_deploy
       # externalsecrets CRD は内容が同一でも、モジュールが毎回更新（generation の加算）を返す。
       # 実体が変わらないため、この CRD の結果は変更判定から除外する。
