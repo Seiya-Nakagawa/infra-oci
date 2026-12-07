@@ -13,4 +13,4 @@ collections:
     version: "<4"
   - name: ansible.posix
     # renovate: datasource=github-tags depName=ansible-collections/ansible.posix versioning=pep440
-    version: "<2"
+    version: "<3"
