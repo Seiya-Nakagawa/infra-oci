@@ -206,6 +206,7 @@ kubeadmを使用して構成されるコントロールプレーンの基本方�
 | サービス | `k8s-patch-upgrade.service`（oneshot） |
 | タイマー | `k8s-patch-upgrade.timer`（`OnCalendar=*-*-* 04:00:00`、`Persistent=false`）。時刻は `k8s_patch_upgrade_time` |
 | 通知 | `k8s-patch-upgrade-notify.service`（サービスの `OnFailure` から起動）。通知先はバックアップ失敗と同じトピック |
+| パッケージ一覧の取得 | 失敗した場合は 60 秒間隔で最大 5 回まで試行する（配布元のミラー同期中などの一時的な失敗への対処） |
 | バックアップの成功判定 | `mysql-backup.service` の直近の実行結果が成功で、終了日時が当日であること |
 | 失敗の記録 | `/var/lib/k8s-patch-upgrade/failed`。存在する間は更新しない |
 | drain のタイムアウト | 300 秒 |
