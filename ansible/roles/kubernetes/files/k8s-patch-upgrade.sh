@@ -7,6 +7,8 @@ STATE_DIR="${STATE_DIR:-/var/lib/k8s-patch-upgrade}"
 ADMIN_CONF="${ADMIN_CONF:-/etc/kubernetes/admin.conf}"
 FAILED_MARKER="$STATE_DIR/failed"
 PACKAGES=(kubelet kubeadm kubectl)
+APT_UPDATE_ATTEMPTS=5
+APT_UPDATE_INTERVAL=60
 
 export KUBECONFIG="$ADMIN_CONF"
 # systemd のサービスは HOME を持たない場合があるため、kubeadm・kubectl 向けに補う
@@ -28,6 +30,20 @@ esac
 log() { echo "$*"; }
 
 apt_run() { apt-get -o DPkg::Lock::Timeout=300 "$@"; }
+
+# 配布元のミラー同期中などの一時的な取得失敗に備えて、間隔をあけて再試行する
+apt_update() {
+  local i rc
+  for i in $(seq 1 "$APT_UPDATE_ATTEMPTS"); do
+    rc=0
+    apt_run update --error-on=any || rc=$?
+    [ "$rc" -ne 0 ] || return 0
+    [ "$i" -lt "$APT_UPDATE_ATTEMPTS" ] || break
+    log "パッケージ一覧の取得に失敗しました。${APT_UPDATE_INTERVAL} 秒後に再試行します（${i}/${APT_UPDATE_ATTEMPTS}）"
+    sleep "$APT_UPDATE_INTERVAL"
+  done
+  return "$rc"
+}
 
 # 版 $1 が版 $2 より古ければ真
 older_than() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$1" ]; }
@@ -102,7 +118,7 @@ if [ -e "$FAILED_MARKER" ] && [ "$DRY_RUN" = no ]; then
 fi
 
 # パッケージ一覧の取得のみで、インストール状態は変更しない
-apt_run update --error-on=any
+apt_update
 
 SERVER=$(kubectl get --raw /version | sed -n 's/.*"gitVersion": *"v\([0-9.]*\).*/\1/p')
 KUBELET=$(kubelet --version | sed -n 's/^Kubernetes v\([0-9.]*\).*/\1/p')
