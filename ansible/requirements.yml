@@ -4,7 +4,7 @@
 collections:
   - name: kubernetes.core
     # renovate: datasource=github-tags depName=ansible-collections/kubernetes.core versioning=pep440
-    version: "<3"
+    version: "<8"
   - name: community.general
     # renovate: datasource=github-tags depName=ansible-collections/community.general versioning=pep440
     version: "<9"
