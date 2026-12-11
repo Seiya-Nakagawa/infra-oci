@@ -136,13 +136,13 @@ kubeadmを使用して構成されるコントロールプレーンの基本方�
 #### 3.4.6. Kubernetes構成：Gateway
 
 - **Gateway API 実装**: Envoy Gateway。Gateway API の CRD は Envoy Gateway の配布マニフェストに含まれるものを使う。cert-manager の起動時に CRD が存在するよう、先に導入する。
-- **公開方式**: Envoy Proxy を `HostNetwork` で動かす（シングルノード環境）。Envoy Proxy は 1024 以上の専用ポートで待ち受け、ノードの 80/443 は OS の NAT（リダイレクト）で専用ポートへ転送する。Envoy Proxy の起動方法は EnvoyProxy リソース（GatewayClass の `parametersRef` で指定）で定める。
+- **公開方式**: Envoy Proxy の `hostPort` でノードの 80/443 を受ける（シングルノード環境）。Envoy Proxy は 1024 以上の専用ポート（10080/10443）で待ち受け、`hostPort` の 80/443 を割り当てる。Envoy Proxy の起動方法は EnvoyProxy リソース（GatewayClass の `parametersRef` で指定）で定める。
 - **外部アクセス**: OCIのセキュリティ・リストで 80/443 ポートを開放し、外部から Envoy Proxy に直接アクセスする（ホストOS上のNginxは使用しない）。Service は `ClusterIP` とし、LoadBalancer は使わない。
 - **SSL/TLS 終端**: Gateway の HTTPS リスナーで SSL 終端を実施し、`cert-manager` による Let's Encrypt 証明書の自動管理を行う。HTTP-01 の検証は、cert-manager の `gatewayHTTPRoute` ソルバーが HTTP リスナーへ一時的な HTTPRoute を作成して行う。cert-manager は Gateway API の HTTP-01 に対応する版とし、Gateway API の対応を有効にする。
 - **HTTP から HTTPS への転送**: HTTP リスナーに、全リクエストを HTTPS へリダイレクトする HTTPRoute を置く。HTTP-01 の検証用 HTTPRoute はこれより優先して一致する。
 - **Gateway リソース**: 共有Namespace（`app-prod`）に1つだけ作成し、HTTP（80）と HTTPS（443）のリスナーを持つ。Ansible の kubernetes ロールで適用する。
 - **HTTPRoute リソース**: 共有Namespace（`app-prod`）に作成し、全サービスのホスト名・パスのルーティングを集約する。パスプレフィックスで受けたリクエストは、プレフィックスを除去してバックエンドへ転送する（URLRewrite）。サービスの追加・削除時はこのルーティングを更新する。
-- **リクエストボディの上限**: 5MB とする。
+- **リクエストボディの上限**: Gateway では設けず、各サービスのアプリケーションで制限する。
 - **ホスト名**: メインのホスト（`technohonesty.com`、パスプレフィックスで振り分け）に加え、サブドメインのホストをルート（`/`）で公開できる。割り当ては[台帳](../02.design/99.appendix/ホスト名・パス割り当て台帳.md)に従う。
 - **TLS 証明書**: 共有Gateway用の Certificate を基盤側で1つ管理し、全ホスト名を含める。HTTPS リスナーがこの Secret を参照する。各サービスは Gateway・HTTPRoute・Certificate を作成しない。
 

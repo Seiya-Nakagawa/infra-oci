@@ -242,58 +242,113 @@
             annotations:
               storageclass.kubernetes.io/is-default-class: "true"
 
-    # Ingress Controller (ingress-nginx)
-    # 上流マニフェストを kustomize のパッチで加工して描画する。描画は毎回上流から行うため、
-    # 加工が実行のたびに累積することはない。
+    # 旧 Ingress Controller（ingress-nginx）の撤去。撤去済みの環境では何も起きない。
+    # Admission Webhook を先に削除する（残すと、コントローラーの削除後に Ingress の変更が失敗する）。
+    - name: Remove legacy ingress-nginx resources
+      kubernetes.core.k8s:
+        state: absent
+        api_version: "{{ item.api_version }}"
+        kind: "{{ item.kind }}"
+        name: "{{ item.name }}"
+        namespace: "{{ item.namespace | default(omit) }}"
+      loop:
+        - { api_version: admissionregistration.k8s.io/v1, kind: ValidatingWebhookConfiguration, name: ingress-nginx-admission }
+        - { api_version: networking.k8s.io/v1, kind: Ingress, name: "{{ shared_ingress_name }}", namespace: "{{ shared_namespace }}" }
+        - { api_version: networking.k8s.io/v1, kind: IngressClass, name: nginx }
+        - { api_version: v1, kind: Namespace, name: ingress-nginx }
+        - { api_version: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, name: ingress-nginx }
+        - { api_version: rbac.authorization.k8s.io/v1, kind: ClusterRoleBinding, name: ingress-nginx-admission }
+        - { api_version: rbac.authorization.k8s.io/v1, kind: ClusterRole, name: ingress-nginx }
+        - { api_version: rbac.authorization.k8s.io/v1, kind: ClusterRole, name: ingress-nginx-admission }
+      loop_control:
+        label: "{{ item.kind }}/{{ item.name }}"
+
+    # Envoy Gateway（Gateway API 実装）。配布マニフェストには Gateway API の CRD を含む。
+    # cert-manager は起動時に Gateway API の CRD を参照するため、cert-manager より先に導入する。
+    # CRD が大きく通常の apply のアノテーションが上限を超えるため、サーバーサイド適用を使う。
+    # 証明書生成の Job は完了後に自動で削除されるため、証明書の Secret が未作成の場合のみ適用する。
+    - name: Deploy Envoy Gateway
+      kubernetes.core.k8s:
+        state: present
+        apply: true
+        server_side_apply:
+          field_manager: ansible
+          force_conflicts: true
+        definition: >-
+          {{ lookup('ansible.builtin.url', 'https://github.com/envoyproxy/gateway/releases/download/' ~ envoy_gateway_version ~ '/install.yaml', split_lines=False)
+          | from_yaml_all | select | rejectattr('kind', 'equalto', 'Job') | list }}
+
+    - name: Check Envoy Gateway TLS Secret
+      kubernetes.core.k8s_info:
+        kind: Secret
+        namespace: envoy-gateway-system
+        name: envoy-gateway
+      register: envoy_gateway_secret
+
+    - name: Run Envoy Gateway certgen Job
+      kubernetes.core.k8s:
+        state: present
+        definition: >-
+          {{ lookup('ansible.builtin.url', 'https://github.com/envoyproxy/gateway/releases/download/' ~ envoy_gateway_version ~ '/install.yaml', split_lines=False)
+          | from_yaml_all | select | selectattr('kind', 'equalto', 'Job') | list }}
+      when: envoy_gateway_secret.resources | length == 0
+
+    - name: Wait for Envoy Gateway to become ready
+      kubernetes.core.k8s_info:
+        kind: Deployment
+        namespace: envoy-gateway-system
+        name: envoy-gateway
+        wait: true
+        wait_condition:
+          type: Available
+          status: "True"
+        wait_timeout: 300
+      when: not ansible_check_mode
+
+    # cert-manager
+    # Gateway API の HTTP-01 ソルバーを使うため、機能ゲートを有効にする引数を kustomize のパッチで加える。
+    # 描画は毎回上流から行うため、加工が実行のたびに累積することはない。
     # 描画タスク（check_mode: false）が --check でも動くよう、一時ディレクトリへの作成・生成も
     # check_mode: false で実行する（/tmp 配下の作業用ファイルのみで、クラスターには影響しない）。
-    - name: Create kustomize directory for ingress-nginx
+    - name: Create kustomize directory for cert-manager
       become_user: root
       check_mode: false
       file:
-        path: /tmp/kustomize/ingress-nginx
+        path: /tmp/kustomize/cert-manager
         state: directory
         owner: seiya
         mode: '0755'
 
-    - name: Generate kustomization for ingress-nginx (HostNetwork)
+    - name: Generate kustomization for cert-manager (Gateway API HTTP-01)
       become_user: root
       check_mode: false
       copy:
-        dest: /tmp/kustomize/ingress-nginx/kustomization.yaml
+        dest: /tmp/kustomize/cert-manager/kustomization.yaml
         owner: seiya
         mode: '0644'
         content: |
           resources:
-            - https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-{{ ingress_nginx_version }}/deploy/static/provider/baremetal/deploy.yaml
+            - https://github.com/cert-manager/cert-manager/releases/download/{{ cert_manager_version }}/cert-manager.yaml
           patches:
             - target:
                 kind: Deployment
-                name: ingress-nginx-controller
+                name: cert-manager
+                namespace: cert-manager
               patch: |-
                 - op: add
-                  path: /spec/template/spec/hostNetwork
-                  value: true
-                - op: replace
-                  path: /spec/template/spec/dnsPolicy
-                  value: ClusterFirstWithHostNet
+                  path: /spec/template/spec/containers/0/args/-
+                  value: --feature-gates=ExperimentalGatewayAPISupport=true
 
-    - name: Render ingress-nginx manifest
-      command: kubectl kustomize /tmp/kustomize/ingress-nginx
-      register: ingress_nginx_manifest
+    - name: Render cert-manager manifest
+      command: kubectl kustomize /tmp/kustomize/cert-manager
+      register: cert_manager_manifest
       changed_when: false
       check_mode: false
 
-    - name: Deploy ingress-nginx Controller
-      kubernetes.core.k8s:
-        state: present
-        definition: "{{ ingress_nginx_manifest.stdout | from_yaml_all | select | list }}"
-
-    # cert-manager
     - name: Deploy cert-manager
       kubernetes.core.k8s:
         state: present
-        definition: "{{ lookup('ansible.builtin.url', 'https://github.com/cert-manager/cert-manager/releases/download/' ~ cert_manager_version ~ '/cert-manager.yaml', split_lines=False) | from_yaml_all | select | list }}"
+        definition: "{{ cert_manager_manifest.stdout | from_yaml_all | select | list }}"
 
     # Metrics Server（kubelet の証明書検証を省略する引数の追加は、描画時に行う）
     - name: Deploy Metrics Server
@@ -322,26 +377,15 @@
         definition: "{{ lookup('ansible.builtin.template', 'cluster_issuer.yaml.j2') | from_yaml_all | select | list }}"
       when: not ansible_check_mode
 
-    # 共有Namespace・Certificate・Ingress
+    # 共有Namespace・Certificate・Gateway・HTTPRoute
     # 全サービスが共有する外部公開の入口。サービスの追加・削除時は shared_ingress_routes を更新して再適用する。
     # Certificate の検証（HTTP-01）は cert-manager の Webhook が起動してから通るため、ClusterIssuer の後に適用する。
-    # Ingress の検証は ingress-nginx の admission webhook を通るため、Controller の起動を待つ。
-    - name: Wait for ingress-nginx controller to become ready
-      kubernetes.core.k8s_info:
-        kind: Deployment
-        namespace: ingress-nginx
-        name: ingress-nginx-controller
-        wait: true
-        wait_condition:
-          type: Available
-          status: "True"
-        wait_timeout: 180
-      when: not ansible_check_mode
-
-    - name: Deploy shared Namespace, Certificate and Ingress
+    # HTTPS リスナーが参照する証明書の Secret は、発行されるまで存在しない。
+    # その間は HTTPS リスナーのみ無効となり、HTTP リスナーは動作して HTTP-01 の検証に応答する。
+    - name: Deploy shared Namespace, Certificate, Gateway and HTTPRoute
       kubernetes.core.k8s:
         state: present
-        definition: "{{ lookup('ansible.builtin.template', 'shared_ingress.yaml.j2') | from_yaml_all | select | list }}"
+        definition: "{{ lookup('ansible.builtin.template', 'shared_gateway.yaml.j2') | from_yaml_all | select | list }}"
       when: not ansible_check_mode
 
     # External Secrets Operator
