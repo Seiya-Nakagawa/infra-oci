@@ -110,8 +110,8 @@ kubeadmを使用して構成されるコントロールプレーンの基本方�
 
 - **方針**: 全サービスのワークロードは共有Namespace（`app-prod`）に配置する。基盤コンポーネントは用途ごとに別Namespaceとする。環境分離（dev/staging）は行わず、本番のみの構成とする。
 - **構成例**:
-  - `app-prod`: 全サービスのワークロード、共有Ingress、共有TLS証明書
-  - `ingress-nginx`: Ingress Controller
+  - `app-prod`: 全サービスのワークロード、共有Gateway・HTTPRoute、共有TLS証明書
+  - `envoy-gateway-system`: Envoy Gateway（コントローラーと、Gateway から作成される Envoy Proxy）
   - `monitoring`: 監視系（Metrics Server等）
 - **Pod readiness gate**: LBなしのシングルノード構成のため使用しない。標準の `readinessProbe` で代替する。
 
@@ -130,18 +130,21 @@ kubeadmを使用して構成されるコントロールプレーンの基本方�
 
 #### 3.4.5. Kubernetes構成：Service
 
-- **Type**: `ClusterIP` を基本とし、外部公開は Ingress を経由。
+- **Type**: `ClusterIP` を基本とし、外部公開は Gateway を経由。
 - **DNS**: CoreDNSによる内部サービス解決。
 
-#### 3.4.6. Kubernetes構成：Ingress
+#### 3.4.6. Kubernetes構成：Gateway
 
-- **Ingress Controller**: `ingress-nginx`
-- **公開方式**: `HostNetwork` (シングルノード環境でホストの 80/443 ポートを占有)
-- **外部アクセス**: OCIのセキュリティ・リストで 80/443 ポートを開放し、外部から Kubernetes Ingress Controller Pod に直接アクセスする（ホストOS上のNginxは使用しない）。
-- **SSL/TLS 終端**: Ingress Controller で SSL 終端を実施し、`cert-manager` による Let's Encrypt 証明書の自動管理を行う。
-- **Ingress リソース**: 共有Namespace（`app-prod`）に1つだけ作成し、全サービスのホスト名・パスのルーティングを集約する。Ansible の kubernetes ロールで適用する。サービスの追加・削除時はこのルーティングを更新する。
+- **Gateway API 実装**: Envoy Gateway。Gateway API の CRD は Envoy Gateway の配布マニフェストに含まれるものを使う。cert-manager の起動時に CRD が存在するよう、先に導入する。
+- **公開方式**: Envoy Proxy の `hostPort` でノードの 80/443 を受ける（シングルノード環境）。Envoy Proxy は 1024 以上の専用ポート（10080/10443）で待ち受け、`hostPort` の 80/443 を割り当てる。Envoy Proxy の起動方法は EnvoyProxy リソース（GatewayClass の `parametersRef` で指定）で定める。
+- **外部アクセス**: OCIのセキュリティ・リストで 80/443 ポートを開放し、外部から Envoy Proxy に直接アクセスする（ホストOS上のNginxは使用しない）。Service は `ClusterIP` とし、LoadBalancer は使わない。
+- **SSL/TLS 終端**: Gateway の HTTPS リスナーで SSL 終端を実施し、`cert-manager` による Let's Encrypt 証明書の自動管理を行う。HTTP-01 の検証は、cert-manager の `gatewayHTTPRoute` ソルバーが HTTP リスナーへ一時的な HTTPRoute を作成して行う。cert-manager は Gateway API の HTTP-01 に対応する版とし、Gateway API の対応を有効にする。
+- **HTTP から HTTPS への転送**: HTTP リスナーに、全リクエストを HTTPS へリダイレクトする HTTPRoute を置く。HTTP-01 の検証用 HTTPRoute はこれより優先して一致する。
+- **Gateway リソース**: 共有Namespace（`app-prod`）に1つだけ作成し、HTTP（80）と HTTPS（443）のリスナーを持つ。Ansible の kubernetes ロールで適用する。
+- **HTTPRoute リソース**: 共有Namespace（`app-prod`）に作成し、全サービスのホスト名・パスのルーティングを集約する。パスプレフィックスで受けたリクエストは、プレフィックスを除去してバックエンドへ転送する（URLRewrite）。サービスの追加・削除時はこのルーティングを更新する。
+- **リクエストボディの上限**: Gateway では設けず、各サービスのアプリケーションで制限する。
 - **ホスト名**: メインのホスト（`technohonesty.com`、パスプレフィックスで振り分け）に加え、サブドメインのホストをルート（`/`）で公開できる。割り当ては[台帳](../02.design/99.appendix/ホスト名・パス割り当て台帳.md)に従う。
-- **TLS 証明書**: 共有Ingress用の Certificate を基盤側で1つ管理し、全ホスト名を含める。各サービスは Ingress・Certificate を作成しない。
+- **TLS 証明書**: 共有Gateway用の Certificate を基盤側で1つ管理し、全ホスト名を含める。HTTPS リスナーがこの Secret を参照する。各サービスは Gateway・HTTPRoute・Certificate を作成しない。
 
 #### 3.4.7. Kubernetes構成：ConfigMap
 
@@ -222,7 +225,7 @@ kubeadmを使用して構成されるコントロールプレーンの基本方�
 
 | 項目 | 設定値 |
 | ---- | ------ |
-| 対象 | Flannel、local-path-provisioner、metrics-server、External Secrets Operator、OCI CLI（`/opt/oci-cli` の仮想環境）。cert-manager と ingress-nginx は対象外 |
+| 対象 | Flannel、local-path-provisioner、metrics-server、External Secrets Operator、OCI CLI（`/opt/oci-cli` の仮想環境）。cert-manager と Envoy Gateway は対象外 |
 | コードの版指定 | メジャーバージョンのみ（`flannel_major`、`local_path_provisioner_major`、`metrics_server_major`、`eso_major`、`oci_cli_major`）。Flannel・local-path-provisioner・metrics-server は `0` |
 | 設定ファイル | `/etc/addon-upgrade.conf`（上記のメジャーバージョンを Ansible が配置する） |
 | スクリプト | `/usr/local/sbin/addon-upgrade.sh`（`--dry-run` で更新の有無と中止条件の判定のみ表示） |

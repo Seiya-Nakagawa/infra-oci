@@ -243,14 +243,15 @@ sudo fail2ban-client status sshd
 # ノード状態 (Ready であること、シングルノード構成であること)
 kubectl get nodes -o wide
 
-# 全てのシステム Pod (Flannel、ingress-nginx、cert-manager、Metrics Server 等が Running であること)
+# 全てのシステム Pod (Flannel、Envoy Gateway、cert-manager、Metrics Server 等が Running であること)
 kubectl get pods -A
 
 # StorageClass (local-path が default として登録されていること)
 kubectl get sc
 
-# Ingress Controller のポート占有確認 (80, 443 がホストでリッスンされているか)
-sudo netstat -tlnp | grep -E '80|443'
+# Gateway の確認 (PROGRAMMED が True であること。80, 443 は Envoy Proxy の hostPort で受ける)
+kubectl get gateway -n app-prod
+kubectl get pods -n envoy-gateway-system -o wide
 ```
 
 #### 3.4.3. MySQL レイヤーの検証
