@@ -267,7 +267,16 @@
     # cert-manager は起動時に Gateway API の CRD を参照するため、cert-manager より先に導入する。
     # CRD が大きく通常の apply のアノテーションが上限を超えるため、サーバーサイド適用を使う。
     # 証明書生成の Job は完了後に自動で削除されるため、証明書の Secret が未作成の場合のみ適用する。
+    # --check では Namespace が実際には作成されず、配下のリソースのサーバーサイド適用が 404 で失敗する。
+    # 未導入の環境の --check では、導入タスクを実行しない。
+    - name: Check Envoy Gateway namespace
+      kubernetes.core.k8s_info:
+        kind: Namespace
+        name: envoy-gateway-system
+      register: envoy_gateway_namespace
+
     - name: Deploy Envoy Gateway
+      when: not ansible_check_mode or envoy_gateway_namespace.resources | length > 0
       kubernetes.core.k8s:
         state: present
         apply: true
@@ -291,7 +300,9 @@
         definition: >-
           {{ lookup('ansible.builtin.url', 'https://github.com/envoyproxy/gateway/releases/download/' ~ envoy_gateway_version ~ '/install.yaml', split_lines=False)
           | from_yaml_all | select | selectattr('kind', 'equalto', 'Job') | list }}
-      when: envoy_gateway_secret.resources | length == 0
+      when:
+        - envoy_gateway_secret.resources | length == 0
+        - not ansible_check_mode or envoy_gateway_namespace.resources | length > 0
 
     - name: Wait for Envoy Gateway to become ready
       kubernetes.core.k8s_info:
