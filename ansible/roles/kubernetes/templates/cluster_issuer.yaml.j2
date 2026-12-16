@@ -10,5 +10,10 @@ spec:
       name: letsencrypt-prod-account-key
     solvers:
       - http01:
-          ingress:
-            class: nginx
+          gatewayHTTPRoute:
+            parentRefs:
+              - group: gateway.networking.k8s.io
+                kind: Gateway
+                name: {{ shared_gateway_name }}
+                namespace: {{ shared_namespace }}
+                sectionName: http

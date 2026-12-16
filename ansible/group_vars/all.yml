@@ -34,7 +34,7 @@ k8s_patch_upgrade_time: "04:00:00"
 # メジャーバージョン内の更新は、サーバ上で毎日自動で行う（addon_upgrade_time）。
 # コードにはメジャーバージョンだけを指定し、上げる場合は手動で変更する。
 # `# renovate:` コメント付きの変数は、Renovate が新しいメジャーバージョンを検知する（renovate.json）。
-# ingress-nginx はアーカイブ済みのため対象外
+# Envoy Gateway は版を固定し、更新は Renovate の PR で検知して手動で反映する
 # renovate: datasource=github-releases depName=flannel-io/flannel
 flannel_major: "0"
 # renovate: datasource=github-releases depName=rancher/local-path-provisioner
@@ -43,7 +43,8 @@ local_path_provisioner_major: "0"
 metrics_server_major: "0"
 # アドオンと OCI CLI の自動更新を実行する時刻。Kubernetes のパッチ更新（k8s_patch_upgrade_time）より後、OS の自動再起動より前にする
 addon_upgrade_time: "04:30:00"
-ingress_nginx_version: "v1.10.1"
+# renovate: datasource=github-releases depName=envoyproxy/gateway
+envoy_gateway_version: "v1.10.1"
 # renovate: datasource=github-releases depName=cert-manager/cert-manager
 cert_manager_version: "v1.14.5"
 pod_network_cidr: "10.244.0.0/16"
@@ -78,6 +79,8 @@ mysql_users:
 # プレフィックスを除去してバックエンドへ転送する。
 shared_namespace: "app-prod"
 shared_ingress_name: "shared-ingress"
+shared_gateway_name: "shared-gateway"
+shared_gateway_class_name: "envoy"
 shared_ingress_host: "technohonesty.com"
 shared_tls_secret_name: "technohonesty-com-tls"
 shared_ingress_routes:
