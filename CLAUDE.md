@@ -14,6 +14,7 @@
 | `ansible/` | Compute インスタンスの構成管理。`site.yml` が `os` → `kubernetes` → `mysql` → `backup` の順に 4 つのロールを適用する |
 | `scripts/` | このリポジトリ固有のスクリプト（`run_ansible.sh`・`run_ansible_bastion.sh`） |
 | `docs/` | 要件定義書・基本設計書・詳細設計書・構築手順書 |
+| `routine/` | クラウドのルーチンの指示書（`renovate-pr-review.md`: Renovate の更新 PR の一次レビュー） |
 
 インフラのライフサイクルは、`terraform/` でインスタンスを作成したうえで `ansible/` で
 OS・ミドルウェアを構成する 2 段構成になっている。
