@@ -11,6 +11,7 @@ Oracle Cloud Infrastructure (OCI) 上の個人開発基盤を、インフラの�
 | `ansible/` | OS・Kubernetes・MySQL の構成管理を行う Playbook と Role |
 | `scripts/` | このリポジトリ固有のスクリプト（Ansible 実行） |
 | `docs/` | 要件定義書・基本設計書・詳細設計書・構築手順書 |
+| `routine/` | クラウドのルーチンの指示書（`renovate-pr-review.md`: Renovate の更新 PR の一次レビュー） |
 
 インフラのライフサイクルは、`terraform/` でインスタンスを作成したうえで `ansible/` で
 OS・ミドルウェアを構成する 2 段構成になっています。
