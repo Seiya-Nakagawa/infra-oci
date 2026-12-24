@@ -10,7 +10,7 @@ collections:
     version: "<9"
   - name: community.mysql
     # renovate: datasource=github-tags depName=ansible-collections/community.mysql versioning=pep440
-    version: "<4"
+    version: "<6"
   - name: ansible.posix
     # renovate: datasource=github-tags depName=ansible-collections/ansible.posix versioning=pep440
     version: "<2"
