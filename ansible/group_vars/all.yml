@@ -109,7 +109,7 @@ backup_media_dirs:
 # External Secrets Operator settings
 # 更新の範囲とするメジャーバージョン（サーバ上で毎日自動で更新する）
 # renovate: datasource=github-releases depName=external-secrets/external-secrets
-eso_major: "2"
+eso_major: "v3.0.0"
 eso_cluster_secret_store_name: "oci-vault"
 
 # OCI Vault settings (oci_vault_id / oci_region / oci_compartment_ocid は
