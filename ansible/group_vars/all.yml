@@ -26,7 +26,7 @@ sysctl_parameters:
 
 # Kubernetes settings
 # renovate: datasource=github-releases depName=kubernetes/kubernetes versioning=loose extractVersion=^v(?<version>\d+\.\d+)\.\d+$
-k8s_version: "1.37"
+k8s_version: "1.38"
 # パッチバージョンの自動更新を実行する時刻。DB バックアップ（backup_time）より後にする
 k8s_patch_upgrade_time: "04:00:00"
 
