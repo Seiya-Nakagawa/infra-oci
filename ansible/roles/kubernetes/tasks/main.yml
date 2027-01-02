@@ -44,6 +44,8 @@
     url: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_version }}/deb/Release.key"
     dest: "/tmp/kubernetes-release-v{{ k8s_version }}.key"
     mode: '0644'
+    # /tmp に残った古い鍵を使わないように、実行のたびに配布元と照合する
+    force: yes
   check_mode: no
 
 # 署名鍵はマイナーバージョンごとに異なるため、版ごとのファイル名で保持する
@@ -52,6 +54,18 @@
   args:
     creates: "/etc/apt/keyrings/kubernetes-apt-keyring-v{{ k8s_version }}.gpg"
   check_mode: no
+
+# 配布元は鍵の期限を延長して公開し直すため、内容が異なる場合は置き換える（--check では実行されない）
+- name: Replace Kubernetes GPG key when updated upstream
+  shell: |
+    key=/tmp/kubernetes-release-v{{ k8s_version }}.key
+    ring=/etc/apt/keyrings/kubernetes-apt-keyring-v{{ k8s_version }}.gpg
+    if ! gpg --dearmor < "$key" | cmp -s - "$ring"; then
+      gpg --batch --yes -o "$ring" --dearmor "$key"
+      echo replaced
+    fi
+  register: k8s_keyring_replace
+  changed_when: k8s_keyring_replace.stdout == 'replaced'
 
 - name: Add Kubernetes APT repository
   copy:
