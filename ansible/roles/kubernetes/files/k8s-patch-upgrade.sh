@@ -6,6 +6,7 @@ set -euo pipefail
 STATE_DIR="${STATE_DIR:-/var/lib/k8s-patch-upgrade}"
 ADMIN_CONF="${ADMIN_CONF:-/etc/kubernetes/admin.conf}"
 FAILED_MARKER="$STATE_DIR/failed"
+APT_SOURCE="${APT_SOURCE:-/etc/apt/sources.list.d/kubernetes.list}"
 PACKAGES=(kubelet kubeadm kubectl)
 APT_UPDATE_ATTEMPTS=5
 APT_UPDATE_INTERVAL=60
@@ -43,6 +44,29 @@ apt_update() {
     sleep "$APT_UPDATE_INTERVAL"
   done
   return "$rc"
+}
+
+key_fingerprint() { gpg --batch --show-keys --with-colons "$1" | awk -F: '$1 == "fpr" {print $10}'; }
+
+# 配布元は署名鍵の期限を延長して公開し直すため、内容が変わった場合は置き換える。
+# 置き換えられない場合は今の鍵のまま続ける（鍵が無効なら apt_update が失敗して通知される）
+refresh_apt_key() {
+  local ring url tmp
+  ring=$(sed -n 's/^deb \[signed-by=\([^]]*\)\].*/\1/p' "$APT_SOURCE")
+  url=$(sed -n 's/^deb \[[^]]*\] \([^ ]*\).*/\1/p' "$APT_SOURCE")
+  tmp=$(mktemp -d)
+  if ! curl -fsSL --max-time 60 -o "$tmp/key" "${url}Release.key" \
+    || ! gpg --batch -o "$tmp/ring" --dearmor "$tmp/key"; then
+    log "配布元の署名鍵を取得できないため、今の鍵を使います"
+  elif ! cmp -s "$tmp/ring" "$ring"; then
+    if [ "$(key_fingerprint "$tmp/ring")" = "$(key_fingerprint "$ring")" ]; then
+      install -m 0644 "$tmp/ring" "$ring"
+      log "配布元で更新された署名鍵に置き換えました"
+    else
+      log "配布元の署名鍵の指紋が今の鍵と異なるため、置き換えません"
+    fi
+  fi
+  rm -rf "$tmp"
 }
 
 # 版 $1 が版 $2 より古ければ真
@@ -116,6 +140,9 @@ if [ -e "$FAILED_MARKER" ] && [ "$DRY_RUN" = no ]; then
   log "前回の更新失敗の記録（${FAILED_MARKER}）があるため、更新しません"
   exit 0
 fi
+
+# --dry-run は何も変更しないため、署名鍵も置き換えない
+[ "$DRY_RUN" = yes ] || refresh_apt_key
 
 # パッケージ一覧の取得のみで、インストール状態は変更しない
 apt_update
