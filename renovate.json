@@ -33,6 +33,12 @@
       "enabled": false
     },
     {
+      "description": "Envoy Gateway は版を固定しているため、マイナーとパッチも Pull Request で知らせる",
+      "matchDepNames": ["envoyproxy/gateway"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "enabled": true
+    },
+    {
       "matchManagers": ["terraform", "custom.regex"],
       "rangeStrategy": "replace"
     },
